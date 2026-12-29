@@ -41,7 +41,7 @@ export default function App() {
   const [settings, setSettings] = useState<AppSettings>(() => {
     try {
       const stored = localStorage.getItem(SETTINGS_STORAGE_KEY);
-      if (stored) return { ...DEFAULT_SETTINGS, ...JSON.parse(stored) };
+      if (stored) return { ...DEFAULT_SETTINGS, ...JSON.parse(stored), githubToken: "", leetcodeSession: "" };
     } catch (e) {
       console.warn("Failed to load settings", e);
     }
@@ -65,7 +65,7 @@ export default function App() {
   function handleSaveSettings(newSettings: AppSettings) {
     setSettings(newSettings);
     try {
-      localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(newSettings));
+      localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ ...newSettings, githubToken: "", leetcodeSession: "" }));
       showToast("⚙ Settings updated", "success");
     } catch (e) {
       console.warn("Failed to save settings", e);
@@ -85,11 +85,11 @@ export default function App() {
       refreshStats();
       if (result.synced > 0) {
         showToast(
-          `✅ Bulk sync completed: ${result.synced} synced, ${result.skipped} skipped`,
+          `✅ Sample import completed: ${result.synced} synced, ${result.skipped} skipped`,
           "success"
         );
       } else if (result.skipped > 0) {
-        showToast(`ℹ Bulk sync: All ${result.skipped} problems already synced`, "info");
+        showToast(`ℹ Sample import: All ${result.skipped} problems already synced`, "info");
       } else {
         showToast(`✅ Bulk sync checked: 0 new submissions`, "info");
       }
@@ -135,7 +135,7 @@ export default function App() {
 
   return (
     <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
-      {/* Topbar */}
+      <p className="demo-banner">Practice dashboard · Local sample sync only · Use the extension for GitHub pushes</p>
       <header
         style={{
           background: "var(--surface)",
@@ -324,7 +324,7 @@ export default function App() {
               gap: 6,
             }}
           >
-            {bulkState === "loading" ? "⏳ Syncing…" : "⬆ Bulk Sync"}
+            {bulkState === "loading" ? "⏳ Syncing…" : "Load samples"}
           </button>
 
           <button
@@ -460,7 +460,7 @@ export default function App() {
                 <hr style={{ flex: 1, height: 1, background: "var(--border)", border: "none" }} />
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1.6fr", gap: 16 }}>
+              <div className="charts" style={{ display: "grid", gridTemplateColumns: "1fr 1.6fr", gap: 16 }}>
                 <div
                   style={{
                     background: "var(--surface)",

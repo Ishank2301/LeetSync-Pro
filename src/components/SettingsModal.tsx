@@ -18,7 +18,7 @@ export default function SettingsModal({
   onStatsChange,
 }: SettingsModalProps) {
   const [githubRepo, setGithubRepo] = useState(settings.githubRepo);
-  const [githubToken, setGithubToken] = useState(settings.githubToken);
+
   const [branch, setBranch] = useState(settings.branch);
   const [folderStructure, setFolderStructure] = useState(settings.folderStructure);
   const [leetcodeUsername, setLeetcodeUsername] = useState(settings.leetcodeUsername);
@@ -33,7 +33,7 @@ export default function SettingsModal({
     e.preventDefault();
     onSaveSettings({
       githubRepo,
-      githubToken,
+      githubToken: "",
       branch,
       folderStructure,
       leetcodeUsername,
@@ -166,28 +166,7 @@ export default function SettingsModal({
               />
             </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 10 }}>
-              <div>
-                <label style={{ display: "block", fontSize: 11, color: "var(--text)", marginBottom: 4 }}>
-                  Personal Access Token (optional)
-                </label>
-                <input
-                  type="password"
-                  placeholder="ghp_..."
-                  value={githubToken}
-                  onChange={(e) => setGithubToken(e.target.value)}
-                  style={{
-                    width: "100%",
-                    background: "var(--surface2)",
-                    border: "1px solid var(--border)",
-                    borderRadius: 6,
-                    padding: "8px 10px",
-                    color: "var(--text)",
-                    fontSize: 13,
-                  }}
-                />
-              </div>
-
+            <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 10 }}>
               <div>
                 <label style={{ display: "block", fontSize: 11, color: "var(--text)", marginBottom: 4 }}>
                   Branch

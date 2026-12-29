@@ -156,7 +156,7 @@ export default function SubmissionTester({ onSuccess, isOpen, onClose }: Submiss
 
       const response: SyncResponse = {
         status: "success",
-        message: `Synced to ${filePath}`,
+        message: `Local preview for ${filePath}`,
         category,
         github_url: githubUrl,
         filePath,
@@ -213,7 +213,7 @@ export default function SubmissionTester({ onSuccess, isOpen, onClose }: Submiss
               ⚡ Simulate LeetCode Accepted Submission
             </h3>
             <p style={{ margin: "4px 0 0", fontSize: 11, color: "var(--muted)" }}>
-              Tests Chrome Extension capture → Categorizer Service → GitHub push & stats update
+              Categorize a practice submission and update local statistics.
             </p>
           </div>
           <button

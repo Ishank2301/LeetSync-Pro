@@ -58,3 +58,16 @@ input, select, textarea {
 ::-webkit-scrollbar-thumb:hover {
   background: #2a3d58;
 }
+
+.demo-banner { margin: 0; padding: .5rem 1rem; background: #17283d; color: #c7ddff; text-align: center; font-size: .85rem; }
+@media (max-width: 1250px) {
+  header { height: auto !important; padding: 12px !important; gap: 10px; flex-wrap: wrap; position: static !important; }
+  header > div, header nav, footer { flex-wrap: wrap; gap: 6px !important; }
+  header nav { margin-left: 0 !important; }
+  header button { white-space: nowrap; }
+}
+@media (max-width: 760px) {
+  main { padding: 16px 12px !important; }
+  main > div > div { min-width: 0; overflow-x: auto; }
+  .charts { grid-template-columns: minmax(0, 1fr) !important; }
+}

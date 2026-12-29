@@ -126,6 +126,8 @@ export class GithubService {
     const header = buildFileHeader(title, difficulty, url, ext);
     const fullContent = header + "\n" + code;
 
+    if (!this.token || import.meta.env.MODE === "demo") return { githubUrl: "", filePath };
+
     // If a valid GitHub token is provided, push directly to GitHub API
     if (this.token && this.token.startsWith("ghp_") && this.repo.includes("/")) {
       try {

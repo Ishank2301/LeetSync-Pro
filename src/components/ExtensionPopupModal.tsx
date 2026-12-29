@@ -182,7 +182,7 @@ export default function ExtensionPopupModal({
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             {/* Official LeetCode Tracker Logo */}
             <img
-              src="/assets/logo-leetcode-tracker/Leetcode-tracker-128.png"
+              src="./assets/logo-leetcode-tracker/Leetcode-tracker-128.png"
               alt="LeetCode Tracker"
               style={{
                 width: 48,
@@ -603,7 +603,7 @@ export default function ExtensionPopupModal({
             }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <img src="/assets/icons/github/github-mark-white.svg" alt="" style={{ width: 18, height: 18, opacity: 0.9 }} />
+              <img src="./assets/icons/github/github-mark-white.svg" alt="" style={{ width: 18, height: 18, opacity: 0.9 }} />
               <div>
                 <div style={{ fontWeight: 600, color: "#ffffff" }}>{settings.githubRepo}</div>
                 <div style={{ fontSize: 10, color: "#828fa3" }}>GitHub Repository</div>

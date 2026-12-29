@@ -1,5 +1,11 @@
 # ⚡ LeetSync Pro
 
+**[Live Demo](https://ishank2301.github.io/LeetSync-Pro/)**
+
+Try categorization, revision tracking, charts and CSV export with sample submissions in the Vite dashboard. The demo stores changes in this browser and never pushes to GitHub. Use the separate extension for real sync.
+
+Run the React and TypeScript dashboard with Node.js 24, `npm ci` and `npm run dev`. Run `npm test` and `npm run build` for checks. Use `npm run build:demo` to generate the credential-free GitHub Pages site in `dist/`. No environment variables are required for the demo.
+
 A high-utility, modern **LeetCode Tracker & GitHub Sync** application built in React and TypeScript. Automatically categorizes, syncs, tracks, and manages your LeetCode problem solutions with streak analytics, spaced revision tracking, and interactive Chrome extension integration.
 
 ---
