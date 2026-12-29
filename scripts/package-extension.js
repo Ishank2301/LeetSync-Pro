@@ -1,35 +1,23 @@
-import fs from "node:fs";
-import { execSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 
-const outputZip = "leetcode-tracker-extension.zip";
-const tmpPy = ".zip_build.py";
+const script = `
+from pathlib import Path
+from zipfile import ZipFile, ZIP_DEFLATED
 
-console.log("📦 Packaging LeetCode Tracker extension...");
-
-const scriptContent = `
-import zipfile
-import os
-
-output = "${outputZip}"
-with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as z:
-    for root, dirs, files in os.walk("extension"):
-        for f in sorted(files):
-            full_path = os.path.join(root, f)
-            arcname = os.path.relpath(full_path, "extension")
-            z.write(full_path, arcname)
-
-size = os.path.getsize(output)
-print(f"✅ Created {output} ({size:,} bytes)")
+root = Path("extension")
+if not (root / "manifest.json").is_file():
+    raise SystemExit("Missing extension/manifest.json")
+output = Path("leetcode-tracker-extension.zip")
+with ZipFile(output, "w", ZIP_DEFLATED) as archive:
+    for file in sorted(root.rglob("*")):
+        if file.is_file() and not file.is_symlink():
+            archive.write(file, file.relative_to(root).as_posix())
+with ZipFile(output) as archive:
+    if archive.testzip() is not None or "manifest.json" not in archive.namelist():
+        raise SystemExit("Invalid extension archive")
+print(f"Created {output} ({output.stat().st_size:,} bytes)")
 `;
 
-try {
-  fs.writeFileSync(tmpPy, scriptContent, "utf-8");
-  execSync(`python3 ${tmpPy}`, { stdio: "inherit" });
-} catch (e) {
-  console.error("Packaging failed:", e);
-  process.exit(1);
-} finally {
-  if (fs.existsSync(tmpPy)) {
-    fs.unlinkSync(tmpPy);
-  }
-}
+// Python reads the builder from stdin, so no temporary script is left on disk.
+const python = process.env.PYTHON || (process.platform === "win32" ? "python" : "python3");
+execFileSync(python, ["-"], { input: script, stdio: ["pipe", "inherit", "inherit"] });
