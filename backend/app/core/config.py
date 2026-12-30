@@ -7,11 +7,14 @@ class Settings(BaseSettings):
     VERSION: str = "1.0.0"
 
     # GitHub
-    GITHUB_TOKEN: str
-    GITHUB_REPO: str  # Format: "username/repo"
+    GITHUB_TOKEN: Optional[str] = None
+    GITHUB_REPO: Optional[str] = None  # Format: "username/repo"
 
     # LeetCode (optional — for Bulk Sync)
     LEETCODE_SESSION: Optional[str] = None
+
+    DASHBOARD_TOKEN: Optional[str] = None
+    DASHBOARD_ORIGIN: Optional[str] = None
 
     # Storage
     DATA_DIR: str = "data"

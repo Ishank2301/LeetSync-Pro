@@ -1,95 +1,116 @@
-import logging
-from fastapi import APIRouter, HTTPException, BackgroundTasks
+import secrets
+import sqlite3
+from typing import Literal, Optional
 
-from app.models.schemas import (
-    SubmissionData,
-    SyncResponse,
-    BulkSyncRequest,
-    BulkSyncResponse,
-    StatsResponse,
-)
+from fastapi import APIRouter, Depends, HTTPException, Header
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.models.schemas import SubmissionData, SyncResponse, BulkSyncRequest, BulkSyncResponse
 from app.services.github_service import GithubService
 from app.services.categorizer import CategorizerService
 from app.services.stats_service import StatsService
 from app.services.bulk_sync_service import BulkSyncService
 from app.core.config import settings
 
-logger = logging.getLogger(__name__)
 router = APIRouter()
-
-# Singletons (initialized once at startup)
-github_service = GithubService()
 stats_service = StatsService()
 
 
-@router.post("/submission", response_model=SyncResponse, summary="Sync a single accepted submission")
-async def handle_submission(data: SubmissionData, background_tasks: BackgroundTasks):
-    """
-    Called by the Chrome extension on each accepted LeetCode submission.
-    Categorizes the code, pushes to GitHub, and asynchronously updates local stats.
-    """
+def owner(authorization: str = Header(default="")):
+    token = settings.DASHBOARD_TOKEN
+    if not token or len(token) < 32:
+        raise HTTPException(503, "Set DASHBOARD_TOKEN on the server first.")
+    if not secrets.compare_digest(authorization.encode(), ("Bearer " + token).encode()):
+        raise HTTPException(401, "Enter a valid owner access token.")
+
+
+private = APIRouter(dependencies=[Depends(owner)])
+
+
+class Practice(BaseModel):
+    title: str = Field(min_length=1, max_length=160)
+    difficulty: Literal["Easy", "Medium", "Hard"]
+    language: str = Field(min_length=1, max_length=50)
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+
+class Review(BaseModel):
+    status: Optional[Literal["Solved", "Review", "Mastered"]] = None
+    isFavorite: Optional[bool] = None
+    notes: Optional[str] = Field(None, max_length=10000)
+    timeComplexity: Optional[str] = Field(None, max_length=200)
+    spaceComplexity: Optional[str] = Field(None, max_length=200)
+    model_config = ConfigDict(extra="forbid")
+
+
+@router.get("/health")
+def health():
     try:
-        category = CategorizerService.categorize(data.title, data.code, data.tags)
-        gh_url = github_service.push_submission(
-            data.title,
-            data.code,
-            data.language,
-            data.difficulty,
-            category,
-            data.url,
-        )
-        background_tasks.add_task(
-            stats_service.record_submission,
-            data.title,
-            data.difficulty,
-            category,
-            data.language,
-            gh_url,
-        )
-        return SyncResponse(
-            status="success",
-            message="Successfully synced to GitHub",
-            category=category,
-            github_url=gh_url,
+        stats_service.ready()
+    except sqlite3.Error:
+        raise HTTPException(503, "Database unavailable")
+    if len(settings.DASHBOARD_TOKEN or "") < 32:
+        raise HTTPException(503, "Dashboard access is not configured")
+    return {"status": "ok", "database": "ok", "version": settings.VERSION}
+
+
+@private.get("/stats")
+def get_stats():
+    return {**stats_service.get_stats(), "repository": settings.GITHUB_REPO,
+            "bulk_enabled": bool(settings.GITHUB_REPO and settings.GITHUB_TOKEN and settings.LEETCODE_SESSION)}
+
+
+@private.post("/practice", status_code=201)
+def practice(data: Practice):
+    category = CategorizerService.categorize(data.title, "", [])
+    return stats_service.record_submission(data.title, data.difficulty, category, data.language)
+
+
+@private.patch("/practice/{record_id}")
+def edit(record_id: str, data: Review):
+    result = stats_service.update(record_id, data.model_dump(exclude_none=True))
+    if result is None:
+        raise HTTPException(404, "No such submission")
+    return result
+
+
+@private.delete("/practice/{record_id}")
+def remove(record_id: str):
+    if not stats_service.delete(record_id):
+        raise HTTPException(404, "No such submission")
+    return {"status": "ok"}
+
+
+@private.post("/submission", response_model=SyncResponse)
+def handle_submission(data: SubmissionData):
+    if not (settings.GITHUB_REPO and settings.GITHUB_TOKEN):
+        raise HTTPException(503, "GitHub synchronization is not configured")
+    category = CategorizerService.categorize(data.title, data.code, data.tags or [])
+    try:
+        gh_url = GithubService().push_submission(
+            data.title, data.code, data.language, data.difficulty, category, data.url, data.tags
         )
     except Exception as exc:
-        logger.exception("Error handling submission for '%s'", data.title)
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise HTTPException(502, "GitHub synchronization failed") from exc
+    stats_service.record_submission(data.title, data.difficulty, category, data.language, gh_url)
+    return SyncResponse(status="success", message="Synced to GitHub", category=category, github_url=gh_url)
 
 
-@router.post("/bulk-sync", response_model=BulkSyncResponse, summary="Bulk sync recent submissions")
+@private.post("/bulk-sync", response_model=BulkSyncResponse)
 async def bulk_sync(request: BulkSyncRequest):
-    """
-    Fetches recent accepted submissions from the LeetCode GraphQL API and
-    pushes them all to GitHub. Requires LEETCODE_SESSION in .env.
-    """
-    if not settings.LEETCODE_SESSION:
-        raise HTTPException(
-            status_code=400,
-            detail="LEETCODE_SESSION is not configured. Add it to your .env file.",
-        )
+    if not (settings.LEETCODE_SESSION and settings.GITHUB_REPO and settings.GITHUB_TOKEN):
+        raise HTTPException(503, "Bulk synchronization is not configured")
     try:
-        svc = BulkSyncService()
-        result = await svc.run(limit=request.limit)
+        result = await BulkSyncService().run(limit=request.limit)
         return BulkSyncResponse(status="completed", **result)
     except Exception as exc:
-        logger.exception("Bulk sync failed")
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise HTTPException(502, "Bulk synchronization failed") from exc
 
 
-@router.get("/stats", response_model=StatsResponse, summary="Get submission statistics")
-async def get_stats():
-    """Returns aggregated stats: total solved, by difficulty, by category, by language."""
-    return stats_service.get_stats()
-
-
-@router.delete("/stats/reset", summary="Reset all statistics (destructive)")
-async def reset_stats():
-    """Wipes the local stats database. Irreversible."""
+@private.delete("/stats/reset")
+def reset_stats():
     stats_service.reset()
-    return {"status": "ok", "message": "Stats database has been reset."}
+    return {"status": "ok"}
 
 
-@router.get("/health", summary="Health check")
-async def health():
-    return {"status": "ok", "version": settings.VERSION}
+router.include_router(private)

@@ -1,42 +1,32 @@
-import logging
-from fastapi import FastAPI
+from pathlib import Path
+
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from app.api.endpoints import router
 from app.core.config import settings
 
-# ── Logging ───────────────────────────────────────────────────────────────────
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s  %(levelname)-8s  %(name)s — %(message)s",
-    datefmt="%Y-%m-%d %H:%M:%S",
-)
+app = FastAPI(title=settings.PROJECT_NAME, version=settings.VERSION)
+if settings.DASHBOARD_ORIGIN:
+    app.add_middleware(
+        CORSMiddleware, allow_origins=[settings.DASHBOARD_ORIGIN.rstrip("/")],
+        allow_methods=["GET", "POST", "PATCH", "DELETE"],
+        allow_headers=["Authorization", "Content-Type"],
+    )
 
-# ── App ───────────────────────────────────────────────────────────────────────
-app = FastAPI(
-    title=settings.PROJECT_NAME,
-    version=settings.VERSION,
-    description=(
-        "Local backend for LeetSync Pro. Receives submissions from the Chrome "
-        "extension, categorizes them, and commits to your GitHub repository."
-    ),
-    docs_url="/docs",
-    redoc_url="/redoc",
-)
 
-# ── CORS ──────────────────────────────────────────────────────────────────────
-# Allow only the LeetCode origin. Adjust if you host the dashboard separately.
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[
-        "https://leetcode.com",
-        "http://localhost:5173",   # Vite dev server
-        "http://localhost:3000",
-    ],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+@app.middleware("http")
+async def private_responses(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    return response
 
-# ── Routes ────────────────────────────────────────────────────────────────────
-app.include_router(router, prefix="/api/v1", tags=["LeetSync"])
+
+app.include_router(router, prefix="/api/v1")
+frontend = Path(__file__).resolve().parents[2] / "dist"
+if (frontend / "index.html").is_file():
+    app.mount("/", StaticFiles(directory=str(frontend), html=True))

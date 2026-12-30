@@ -71,3 +71,13 @@ input, select, textarea {
   main > div > div { min-width: 0; overflow-x: auto; }
   .charts { grid-template-columns: minmax(0, 1fr) !important; }
 }
+
+.signin { max-width: 530px; margin: 12vh auto; padding: 2rem; }
+.signin p { margin: 1rem 0; }
+.record { display: flex; gap: 1rem; align-items: end; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--border); padding: 1rem; border-radius: 12px; margin-bottom: 1.5rem; }
+.record label { flex: 1; min-width: min(145px,100%); font-size: .85rem; }
+.record input, .record select, .record button, .session { padding: .6rem .75rem; border: 1px solid var(--border); border-radius: .45rem; color: inherit; background: var(--surface2); }
+.record input, .record select { display: block; margin-top: .45rem; width: 100%; }
+.record button, .session { font-weight: 600; cursor: pointer; }
+.record button { background: #60e4b8; color: #072624; }
+[role=alert] { color: #ffb8aa; margin: .75rem 0; }

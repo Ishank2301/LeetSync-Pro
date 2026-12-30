@@ -4,12 +4,11 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --host 0.0.0.0 --port 3000",
+    "dev": "vite --host 127.0.0.1 --port 3000",
     "build": "tsc && vite build",
     "lint": "tsc --noEmit",
     "package:extension": "node scripts/package-extension.js",
     "preview": "vite preview --host 0.0.0.0 --port 3000",
-    "build:demo": "tsc && vite build --mode demo --base ./",
     "test": "tsx --test src/utils/*.test.ts"
   },
   "dependencies": {

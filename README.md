@@ -1,54 +1,29 @@
-# ⚡ LeetSync Pro
+# LeetSync Pro
 
-**[Live Demo](https://ishank2301.github.io/LeetSync-Pro/)**
+The React dashboard uses a private FastAPI service and a persistent SQLite database. Record practice, tag a problem for review, update notes, inspect streaks and export CSV. A record created with **Record practice** stays on the server. The separate GitHub sync endpoints require explicit configuration.
 
-Try categorization, revision tracking, charts and CSV export with sample submissions in the Vite dashboard. The demo stores changes in this browser and never pushes to GitHub. Use the separate extension for real sync.
+The [older Pages walkthrough](https://ishank2301.github.io/LeetSync-Pro/) contains sample data and cannot connect to this service. The default build contains no preloaded problems.
 
-Run the React and TypeScript dashboard with Node.js 24, `npm ci` and `npm run dev`. Run `npm test` and `npm run build` for checks. Use `npm run build:demo` to generate the credential-free GitHub Pages site in `dist/`. No environment variables are required for the demo.
+## Run the full app
 
-A high-utility, modern **LeetCode Tracker & GitHub Sync** application built in React and TypeScript. Automatically categorizes, syncs, tracks, and manages your LeetCode problem solutions with streak analytics, spaced revision tracking, and interactive Chrome extension integration.
+Use Python 3.11 in a virtual environment and Node 24. From the project root run `python -m pip install -r requirements.txt`, `npm ci` and `npm run build`. Set the environment below through the host or a private root `.env` based on [backend/.env.example](backend/.env.example). Start `python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000`. Open [the dashboard](http://127.0.0.1:8000/) and enter the owner access token. The browser only holds this token in memory until disconnect or refresh. During frontend development `npm run dev` proxies API requests to port 8000.
 
----
+| Setting | Purpose |
+|---|---|
+| DASHBOARD_TOKEN | Required. Generate a unique random secret of at least 32 characters for this single-owner dashboard. Never expose this in Vite configuration. |
+| DATA_DIR | Persistent writable directory. Defaults to `./data` in local use. Existing `stats.json` history in that directory is imported once. Back up the old file securely. |
+| GITHUB_REPO and GITHUB_TOKEN | Optional server-only credentials for publishing solutions. Scope the token to contents access in the chosen owner/repo. |
+| LEETCODE_SESSION | Optional server-only authorization for bulk sync. This operation can publish code to GitHub. |
+| DASHBOARD_ORIGIN and VITE_API_BASE_URL | For a split deployment, set the exact allowed HTTPS frontend origin on the API and the HTTPS API URL including `/api/v1` at Vite build time. Omit both for one origin. Use separate credentials and volumes for development, preview and production. |
 
-## 🚀 Features
+## Hosting and checks
 
-- **📊 Comprehensive Analytics Dashboard**
-  - Live problem counters (Total, Easy, Medium, Hard, and Unique Topics).
-  - Difficulty distribution donut chart and category breakdown bar chart.
-  - 16-week contribution activity heatmap with daily streak tracking and best streak records.
+Build `docker build -t leetsync .` and run `docker run --rm -p 127.0.0.1:8000:8000 --env-file .env -e DATA_DIR=/data -v leetsync-data:/data leetsync`. Use one container with a persistent volume writable by the dashboard user. Terminate TLS and rate-limit public traffic at the gateway. Keep the database and secrets out of static hosting. The [readiness endpoint](http://127.0.0.1:8000/api/v1/health) checks database access and token configuration. GitHub and LeetCode are optional and are not called by readiness checks.
 
-- **📁 Problem Library & Spaced Practice**
-  - Full searchable, filterable problem catalog by difficulty, topic category, status, and starred favorites.
-  - Spaced practice status tracking (`✓ Solved`, `⏳ Needs Review`, `★ Mastered`).
-  - Personal intuition/revision notes editor and Time ($O(n)$) & Space ($O(1)$) complexity tags.
-  - In-app code viewer and direct GitHub solution links.
+Run `npm test` and `npm run build` from the root. From `backend/`, run `python -m unittest -v test_api`. The tests use a disposable database with no provider credentials. Verify a deployment by recording a problem, restarting the service, reconnecting and checking the record is still present.
 
-- **🧠 Intelligent Weighted Categorizer**
-  - Rule-based keyword and topic tag classification engine ported from Python.
-  - Accurately classifies solutions into **Graph**, **DP**, **Trees**, **Heap / Priority Queue**, **Sliding Window**, **Binary Search**, **Linked Lists**, **Backtracking**, **Greedy**, **Hashing**, **Strings**, **Arrays**, and **Math**.
+See [the extension installation guide](EXTENSION_INSTALL_GUIDE.md) for the separate browser extension.
 
-- **⬆ Bulk Sync & One-Click Push**
-  - Batch problem sync engine that processes, categorizes, formats headers, and persists solutions.
-  - Real-time GitHub commit path generator (`solutions/{Difficulty}/{Problem_Title}.{ext}`).
-
-- **🧩 Interactive Chrome Extension Companion**
-  - In-app preview of the LeetSync Pro Chrome Extension popup with real-time status and quick sync triggers.
-
-- **⚙ Settings & Data Portability**
-  - Configure target GitHub repository (`owner/repo`), Personal Access Token, and branch.
-  - JSON progress export and import backup tools.
-
----
-
-## 🛠 Tech Stack
-
-- **Framework**: React 18 + Vite (SPA)
-- **Language**: TypeScript
-- **Visuals & Charts**: Recharts, SVG contribution heatmap
-- **Styling**: Space Mono & DM Sans dark developer aesthetic
-
----
-
-## 📜 License
+## License
 
 MIT

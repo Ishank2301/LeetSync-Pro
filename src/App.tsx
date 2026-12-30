@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import StatCard from "./components/StatCard";
 import { DifficultyPie, CategoryBar } from "./components/Charts";
 import ActivityFeed from "./components/ActivityFeed";
@@ -7,135 +7,98 @@ import MovingAverageCard from "./components/MovingAverageCard";
 import InsightsSection from "./components/InsightsSection";
 import InsightsHighlightCard from "./components/InsightsHighlightCard";
 import ProblemLibrary from "./components/ProblemLibrary";
-import SubmissionTester from "./components/SubmissionTester";
-import ExtensionPopupModal from "./components/ExtensionPopupModal";
-import SettingsModal from "./components/SettingsModal";
-import { StatsService } from "./services/statsService";
-import { BulkSyncService } from "./services/bulkSyncService";
+import { recalculateStats } from "./services/dashboardStats";
 import { triggerCSVDownload } from "./utils/csvExport";
-import { AppSettings, StatsData, SubmissionItem, SyncResponse } from "./types";
+import { SubmissionItem } from "./types";
 
-const DEFAULT_SETTINGS: AppSettings = {
-  githubRepo: "Ishank2301/LeetSync-Pro",
-  githubToken: "",
-  branch: "main",
-  folderStructure: "difficulty",
-  leetcodeUsername: "",
-  leetcodeSession: "",
-  preferences: {
-    submitOnlyNew: false,
-    keepMultipleSubmissions: true,
-    addSubmissionNote: true,
-    lastSyncStatus: {
-      success: false,
-      message: "You have not logged in to LeetCode. Please log in for syncing problems.",
-      timestamp: Date.now() - 41 * 60 * 1000,
-    },
-  },
-};
+const base = (import.meta.env.VITE_API_BASE_URL || "/api/v1").replace(/\/$/, "");
+type Snapshot = { history: SubmissionItem[]; repository?: string; bulk_enabled: boolean };
 
-const SETTINGS_STORAGE_KEY = "leetsync_pro_settings";
+async function request(token: string, path: string, method = "GET", data?: unknown) {
+  const response = await fetch(base + path, {
+    method, cache: "no-store", redirect: "error",
+    headers: { Authorization: "Bearer " + token, ...(data ? { "Content-Type": "application/json" } : {}) },
+    body: data ? JSON.stringify(data) : undefined,
+    signal: AbortSignal.timeout(path === "/bulk-sync" ? 180000 : 15000),
+  });
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}));
+    throw Error(typeof error.detail === "string" ? error.detail : "Request failed (" + response.status + ").");
+  }
+  if (!response.headers.get("content-type")?.includes("application/json")) {
+    throw Error("Configure VITE_API_BASE_URL to reach FastAPI.");
+  }
+  return response.json();
+}
 
 export default function App() {
-  const [stats, setStats] = useState<StatsData>(() => StatsService.getStats());
-  const [settings, setSettings] = useState<AppSettings>(() => {
-    try {
-      const stored = localStorage.getItem(SETTINGS_STORAGE_KEY);
-      if (stored) return { ...DEFAULT_SETTINGS, ...JSON.parse(stored), githubToken: "", leetcodeSession: "" };
-    } catch (e) {
-      console.warn("Failed to load settings", e);
-    }
-    return DEFAULT_SETTINGS;
-  });
-
+  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+  const [access, setAccess] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   const [activeTab, setActiveTab] = useState<"overview" | "problems" | "revision" | "insights">("overview");
-  const [bulkState, setBulkState] = useState<"idle" | "loading" | "done" | "error">("idle");
   const [toast, setToast] = useState<{ msg: string; type: "info" | "success" | "error" } | null>(null);
-
-  // Modals
-  const [isTesterOpen, setIsTesterOpen] = useState(false);
-  const [isExtensionOpen, setIsExtensionOpen] = useState(false);
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
   function showToast(msg: string, type: "info" | "success" | "error" = "info") {
     setToast({ msg, type });
     setTimeout(() => setToast(null), 4500);
   }
 
-  function handleSaveSettings(newSettings: AppSettings) {
-    setSettings(newSettings);
+  async function refresh(token = access, mutation?: () => Promise<void>) {
+    if (busy) return;
+    setBusy(true);
+    setError("");
     try {
-      localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ ...newSettings, githubToken: "", leetcodeSession: "" }));
-      showToast("⚙ Settings updated", "success");
+      if (mutation) await mutation();
+      const next = await request(token, "/stats");
+      if (!Array.isArray(next.history)) throw Error("Unexpected dashboard response.");
+      setSnapshot(next);
+      setAccess(token);
     } catch (e) {
-      console.warn("Failed to save settings", e);
-    }
-  }
-
-  function refreshStats() {
-    const fresh = StatsService.getStats();
-    setStats(fresh);
-  }
-
-  async function handleBulkSync() {
-    setBulkState("loading");
-    try {
-      const bulkService = new BulkSyncService();
-      const result = await bulkService.run(20);
-      refreshStats();
-      if (result.synced > 0) {
-        showToast(
-          `✅ Sample import completed: ${result.synced} synced, ${result.skipped} skipped`,
-          "success"
-        );
-      } else if (result.skipped > 0) {
-        showToast(`ℹ Sample import: All ${result.skipped} problems already synced`, "info");
-      } else {
-        showToast(`✅ Bulk sync checked: 0 new submissions`, "info");
-      }
-      setBulkState("done");
-    } catch (e: unknown) {
-      const err = e instanceof Error ? e.message : String(e);
-      showToast(`❌ Bulk sync notice: ${err}`, "error");
-      setBulkState("error");
+      setError(e instanceof Error ? e.message : "Service unavailable. Retry.");
     } finally {
-      setTimeout(() => setBulkState("idle"), 3000);
+      setBusy(false);
     }
   }
 
-  function handleTesterSuccess(res: SyncResponse) {
-    refreshStats();
-    showToast(`⚡ ${res.message} [${res.category}]`, "success");
-  }
+  if (!snapshot) return (
+    <main className="signin">
+      <h1>LeetSync Pro</h1>
+      <p>Connect to your private practice dashboard.</p>
+      <form className="record" onSubmit={e => {
+        e.preventDefault();
+        void refresh(String(new FormData(e.currentTarget).get("token") || "").trim());
+      }}>
+        <label>Owner access token<input name="token" type="password" autoComplete="off" required /></label>
+        <button disabled={busy}>{busy ? "Connecting…" : "Connect"}</button>
+      </form>
+      {error && <p role="alert">{error}</p>}
+    </main>
+  );
 
+  const stats = recalculateStats(snapshot.history);
   function handleUpdateProblem(id: string, updates: Partial<SubmissionItem>) {
-    const updated = StatsService.updateProblem(id, updates);
-    setStats(updated);
+    void refresh(access, () => request(access, "/practice/" + encodeURIComponent(id), "PATCH", updates));
   }
-
   function handleDeleteProblem(id: string) {
-    const updated = StatsService.deleteProblem(id);
-    setStats(updated);
-    showToast("Problem removed", "info");
+    void refresh(access, () => request(access, "/practice/" + encodeURIComponent(id), "DELETE"));
   }
-
   function handleDownloadLogs() {
-    try {
-      const filename = triggerCSVDownload(stats.history);
-      showToast(`📥 Downloaded ${stats.history.length} problem sync logs (${filename})`, "success");
-    } catch (e: unknown) {
-      const err = e instanceof Error ? e.message : String(e);
-      showToast(`❌ Failed to export CSV: ${err}`, "error");
-    }
+    triggerCSVDownload(stats.history);
   }
-
+  function handleBulkSync() {
+    if (!confirm("Publish recent accepted submissions to " + snapshot?.repository + "?")) return;
+    void refresh(access, async () => {
+      const result = await request(access, "/bulk-sync", "POST", { limit: 10 });
+      showToast(result.synced + " synced, " + result.skipped + " skipped, " + result.errors + " failed");
+    });
+  }
   const diff = stats.difficulty;
   const cats = stats.categories;
   const reviewProblems = stats.history.filter((p) => p.status === "Review");
 
   return (
     <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
-      <p className="demo-banner">Practice dashboard · Local sample sync only · Use the extension for GitHub pushes</p>
       <header
         style={{
           background: "var(--surface)",
@@ -266,67 +229,9 @@ export default function App() {
 
         {/* Action Controls */}
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-          <button
-            onClick={() => setIsExtensionOpen(true)}
-            style={{
-              background: "#1a2233",
-              color: "#38bdf8",
-              border: "1px solid var(--border)",
-              borderRadius: 7,
-              padding: "7px 12px",
-              fontSize: 12,
-              fontWeight: 600,
-              cursor: "pointer",
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 6,
-            }}
-            title="Open interactive Chrome Extension popup view"
-          >
-            🧩 Extension View
-          </button>
 
-          <button
-            onClick={() => setIsTesterOpen(true)}
-            style={{
-              background: "#1e293b",
-              color: "#e2e8f0",
-              border: "1px solid var(--border)",
-              borderRadius: 7,
-              padding: "7px 14px",
-              fontSize: 12,
-              fontWeight: 600,
-              cursor: "pointer",
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 6,
-            }}
-            title="Simulate accepted problem capture and categorize"
-          >
-            ⚡ Test Sync
-          </button>
-
-          <button
-            onClick={handleBulkSync}
-            disabled={bulkState === "loading"}
-            style={{
-              background: bulkState === "loading" ? "#374151" : "#16a34a",
-              color: "#fff",
-              border: "none",
-              borderRadius: 7,
-              padding: "7px 16px",
-              fontSize: 12,
-              fontWeight: 600,
-              cursor: bulkState === "loading" ? "default" : "pointer",
-              opacity: bulkState === "loading" ? 0.7 : 1,
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 6,
-            }}
-          >
-            {bulkState === "loading" ? "⏳ Syncing…" : "Load samples"}
-          </button>
-
+          <button className="session" disabled={busy} onClick={() => void refresh()}>Refresh</button>
+          {snapshot.bulk_enabled && <button className="session" disabled={busy} onClick={handleBulkSync}>Sync to GitHub</button>}
           <button
             onClick={handleDownloadLogs}
             style={{
@@ -348,26 +253,29 @@ export default function App() {
             📥 Download Sync Logs
           </button>
 
-          <button
-            onClick={() => setIsSettingsOpen(true)}
-            style={{
-              background: "#1a2233",
-              color: "var(--muted)",
-              border: "1px solid var(--border)",
-              borderRadius: 7,
-              padding: "7px 10px",
-              fontSize: 13,
-              cursor: "pointer",
-            }}
-            title="Settings & Repository Config"
-          >
-            ⚙
-          </button>
+          <button className="session" disabled={busy} onClick={() => { setAccess(""); setSnapshot(null); setError(""); }}>Disconnect</button>
         </div>
       </header>
 
       {/* Main Content Area */}
       <main style={{ flex: 1, padding: "28px 32px", maxWidth: 1160, margin: "0 auto", width: "100%" }}>
+
+        <form className="record" onSubmit={event => {
+          event.preventDefault();
+          const form = event.currentTarget;
+          const entry = Object.fromEntries(new FormData(form));
+          void refresh(access, async () => {
+            await request(access, "/practice", "POST", entry);
+            form.reset();
+            showToast("Practice recorded", "success");
+          });
+        }}>
+          <label>Problem<input required maxLength={160} name="title" /></label>
+          <label>Difficulty<select name="difficulty"><option>Easy</option><option>Medium</option><option>Hard</option></select></label>
+          <label>Language<input required maxLength={50} name="language" /></label>
+          <button disabled={busy}>Record practice</button>
+        </form>
+        {error && <p role="alert">{error}</p>}
         {/* TAB 1: OVERVIEW & DASHBOARD */}
         {activeTab === "overview" && (
           <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
@@ -653,53 +561,14 @@ export default function App() {
         }}
       >
         <div>
-          <span>Target Repository: </span>
-          <a
-            href={`https://github.com/${settings.githubRepo}`}
-            target="_blank"
-            rel="noreferrer"
-            style={{ color: "var(--blue)" }}
-          >
-            {settings.githubRepo}
-          </a>
-          <span> ({settings.branch})</span>
+
+          {snapshot.repository ? "Repository · " + snapshot.repository : "Private practice history"}
         </div>
 
         <div>
           <span>LeetSync Pro · Intelligent Categorizer & Sync Engine</span>
         </div>
       </footer>
-
-      {/* Modals */}
-      <SubmissionTester
-        isOpen={isTesterOpen}
-        onClose={() => setIsTesterOpen(false)}
-        onSuccess={handleTesterSuccess}
-      />
-
-      <ExtensionPopupModal
-        isOpen={isExtensionOpen}
-        onClose={() => setIsExtensionOpen(false)}
-        stats={stats}
-        settings={settings}
-        onSavePreferences={(prefs) => {
-          handleSaveSettings({ ...settings, preferences: prefs });
-        }}
-        onTriggerBulkSync={handleBulkSync}
-        isSyncing={bulkState === "loading"}
-        onOpenSettings={() => {
-          setIsExtensionOpen(false);
-          setIsSettingsOpen(true);
-        }}
-      />
-
-      <SettingsModal
-        isOpen={isSettingsOpen}
-        onClose={() => setIsSettingsOpen(false)}
-        settings={settings}
-        onSaveSettings={handleSaveSettings}
-        onStatsChange={setStats}
-      />
 
       {/* Floating Toast Notification */}
       {toast && (

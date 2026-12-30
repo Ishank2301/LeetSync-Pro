@@ -232,6 +232,6 @@ class CategorizerService:
         # Common problems that shouldn't be DP
         if top_category == "DP" and title_lower in ["two sum", "three sum", "k sum"]:
             # These are really Hashing or Arrays problems
-            return scores.get("Hashing", scores.get("Arrays", top_category))
+            return next((label for label in ("Hashing", "Arrays") if label in scores), top_category)
 
         return top_category
