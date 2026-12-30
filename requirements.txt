@@ -1,7 +1,8 @@
-fastapi==0.103.1
-uvicorn==0.23.2
-pydantic==2.3.0
-pydantic-settings==2.0.3
-PyGithub==1.59.1
-httpx==0.24.1
-python-dotenv==1.0.0
+fastapi>=0.115.12,<1
+uvicorn>=0.34.2,<1
+pydantic>=2.11,<3
+pydantic-settings>=2.9,<3
+PyGithub>=2.6,<3
+httpx>=0.28.1,<1
+python-dotenv>=1.1,<2
+psycopg[binary]>=3.2.9,<4

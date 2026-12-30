@@ -1,5 +1,4 @@
 import secrets
-import sqlite3
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Header
@@ -47,11 +46,11 @@ class Review(BaseModel):
 def health():
     try:
         stats_service.ready()
-    except sqlite3.Error:
+    except Exception:
         raise HTTPException(503, "Database unavailable")
     if len(settings.DASHBOARD_TOKEN or "") < 32:
         raise HTTPException(503, "Dashboard access is not configured")
-    return {"status": "ok", "database": "ok", "version": settings.VERSION}
+    return {"status": "ok", "database": "ok", "engine": stats_service.engine, "version": settings.VERSION}
 
 
 @private.get("/stats")

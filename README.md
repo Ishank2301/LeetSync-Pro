@@ -1,6 +1,6 @@
 # LeetSync Pro
 
-The React dashboard uses a private FastAPI service and a persistent SQLite database. Record practice, tag a problem for review, update notes, inspect streaks and export CSV. A record created with **Record practice** stays on the server. The separate GitHub sync endpoints require explicit configuration.
+The [production dashboard](https://leetsync-pro.vercel.app/) uses a private FastAPI service and PostgreSQL. Local development defaults to SQLite. Record practice, tag a problem for review, update notes, inspect streaks and export CSV. A record created with **Record practice** stays on the server. The separate GitHub sync endpoints require explicit configuration.
 
 The [older Pages walkthrough](https://ishank2301.github.io/LeetSync-Pro/) contains sample data and cannot connect to this service. The default build contains no preloaded problems.
 
@@ -11,6 +11,7 @@ Use Python 3.11 in a virtual environment and Node 24. From the project root run 
 | Setting | Purpose |
 |---|---|
 | DASHBOARD_TOKEN | Required. Generate a unique random secret of at least 32 characters for this single-owner dashboard. Never expose this in Vite configuration. |
+| DATABASE_URL | Required on Vercel. Connect a dedicated Neon database to production through the Vercel integration. Keep this connection string server-side. |
 | DATA_DIR | Persistent writable directory. Defaults to `./data` in local use. Existing `stats.json` history in that directory is imported once. Back up the old file securely. |
 | GITHUB_REPO and GITHUB_TOKEN | Optional server-only credentials for publishing solutions. Scope the token to contents access in the chosen owner/repo. |
 | LEETCODE_SESSION | Optional server-only authorization for bulk sync. This operation can publish code to GitHub. |
@@ -18,7 +19,9 @@ Use Python 3.11 in a virtual environment and Node 24. From the project root run 
 
 ## Hosting and checks
 
-Build `docker build -t leetsync .` and run `docker run --rm -p 127.0.0.1:8000:8000 --env-file .env -e DATA_DIR=/data -v leetsync-data:/data leetsync`. Use one container with a persistent volume writable by the dashboard user. Terminate TLS and rate-limit public traffic at the gateway. Keep the database and secrets out of static hosting. The [readiness endpoint](http://127.0.0.1:8000/api/v1/health) checks database access and token configuration. GitHub and LeetCode are optional and are not called by readiness checks.
+On Vercel, deploy the root directory with the Vite preset. The Python entry point in `api/index.py` serves `/api/v1/*`. Set the production database URL and owner secret before deploying. Check the [production health endpoint](https://leetsync-pro.vercel.app/api/v1/health) for `postgresql`. Use separate credentials and databases for any preview. Local history stays on its original disk.
+
+For self-hosted SQLite, build `docker build -t leetsync .` and run `docker run --rm -p 127.0.0.1:8000:8000 --env-file .env -e DATA_DIR=/data -v leetsync-data:/data leetsync`. Use one container with a persistent volume writable by the dashboard user. Terminate TLS and rate-limit public traffic at the gateway. Keep the database and secrets out of static hosting. The [readiness endpoint](http://127.0.0.1:8000/api/v1/health) checks database access and token configuration. GitHub and LeetCode are optional and are not called by readiness checks.
 
 Run `npm test` and `npm run build` from the root. From `backend/`, run `python -m unittest -v test_api`. The tests use a disposable database with no provider credentials. Verify a deployment by recording a problem, restarting the service, reconnecting and checking the record is still present.
 

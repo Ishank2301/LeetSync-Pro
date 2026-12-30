@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 workspace = tempfile.TemporaryDirectory()
 token = secrets.token_urlsafe(40)
-os.environ.update(DATA_DIR=workspace.name, DASHBOARD_TOKEN=token,
+os.environ.update(DATABASE_URL="", DATA_DIR=workspace.name, DASHBOARD_TOKEN=token,
                   GITHUB_TOKEN="", GITHUB_REPO="", LEETCODE_SESSION="")
 from app.main import app
 from app.services.stats_service import StatsService

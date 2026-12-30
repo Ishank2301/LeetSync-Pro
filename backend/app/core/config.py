@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     DASHBOARD_ORIGIN: Optional[str] = None
 
     # Storage
+    DATABASE_URL: Optional[str] = None
     DATA_DIR: str = "data"
 
     class Config:
