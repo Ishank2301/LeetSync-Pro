@@ -1,6 +1,8 @@
 # LeetSync Pro
 
-The [production dashboard](https://leetsync-pro.vercel.app/) uses a private FastAPI service and PostgreSQL. Local development defaults to SQLite. Record practice, tag a problem for review, update notes, inspect streaks and export CSV. A record created with **Record practice** stays on the server. The separate GitHub sync endpoints require explicit configuration.
+**[Live Demo](https://leetsync-pro.vercel.app/)**
+
+The application uses a private FastAPI service and PostgreSQL. Local development defaults to SQLite. Record practice, tag a problem for review, update notes, inspect streaks and export CSV. A record created with **Record practice** stays on the server. The separate GitHub sync endpoints require explicit configuration.
 
 The [previous address](https://ishank2301.github.io/LeetSync-Pro/) redirects to the private dashboard. The default build contains no preloaded problems.
 
