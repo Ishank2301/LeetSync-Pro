@@ -6,6 +6,15 @@ The application uses a private FastAPI service and PostgreSQL. Local development
 
 The [previous address](https://ishank2301.github.io/LeetSync-Pro/) redirects to the private dashboard. The default build contains no preloaded problems.
 
+## Next-stage engineering plan
+
+[Engineering roadmap](ROADMAP.md) · Planned work and release checks
+
+1. **Harden** — Make bulk publication recoverable after a failed database write.
+2. **Deliver** — Test both database engines and rehearse Vercel rollback.
+3. **Measure** — Track import outcomes and dashboard latency as history grows.
+4. **Expand** — Turn review tags into a due queue with an owner-controlled cadence.
+
 ## Run the full app
 
 Use Python 3.11 in a virtual environment and Node 24. From the project root run `python -m pip install -r requirements.txt`, `npm ci` and `npm run build`. Set the environment below through the host or a private root `.env` based on [backend/.env.example](backend/.env.example). Start `python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000`. Open [the dashboard](http://127.0.0.1:8000/) and enter the owner access token. The browser only holds this token in memory until disconnect or refresh. During frontend development `npm run dev` proxies API requests to port 8000.
@@ -14,7 +23,7 @@ Use Python 3.11 in a virtual environment and Node 24. From the project root run 
 |---|---|
 | DASHBOARD_TOKEN | Required. Generate a unique random secret of at least 32 characters for this single-owner dashboard. Never expose this in Vite configuration. |
 | DATABASE_URL | Required on Vercel. Connect a dedicated Neon database to production through the Vercel integration. Keep this connection string server-side. |
-| DATA_DIR | Persistent writable directory. Defaults to `./data` in local use. Existing `stats.json` history in that directory is imported once. Back up the old file securely. |
+| DATA_DIR | Persistent writable directory. Defaults to `./data` in local use. Existing `stats.json` history in that directory is imported once by the local SQLite store. The PostgreSQL service starts independently. Back up the old file securely. |
 | GITHUB_REPO and GITHUB_TOKEN | Optional server-only credentials for publishing solutions. Scope the token to contents access in the chosen owner/repo. |
 | LEETCODE_SESSION | Optional server-only authorization for bulk sync. This operation can publish code to GitHub. |
 | DASHBOARD_ORIGIN and VITE_API_BASE_URL | For a split deployment, set the exact allowed HTTPS frontend origin on the API and the HTTPS API URL including `/api/v1` at Vite build time. Omit both for one origin. Use separate credentials and volumes for development, preview and production. |
