@@ -1,0 +1,49 @@
+name: Release checks
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install ruff
+      - run: pip install -r requirements.txt
+      - run: ruff check --select E9,F63,F7,F82 backend api
+      - run: python -m unittest -v test_api
+        working-directory: backend
+      - name: Isolated PostgreSQL and container checks
+        run: |
+          export PG_TEST_PASSWORD="$(openssl rand -hex 24)"
+          docker compose --profile postgres up --wait db
+          port=$(docker compose --profile postgres port db 5432 | cut -d: -f2)
+          export TEST_DATABASE_URL="postgresql://ci:$PG_TEST_PASSWORD@127.0.0.1:$port/ci"
+          export DASHBOARD_TOKEN="$(openssl rand -hex 36)"
+          (cd backend && LEETSYNC_TEST_DATABASE_URL="$TEST_DATABASE_URL" python -m unittest -v test_api)
+          docker compose --profile postgres up --build --wait
+          curl --retry 5 --fail http://127.0.0.1:8000/api/v1/health
+          docker compose --profile postgres down
+          docker compose --profile sqlite up --build --wait
+          docker compose --profile sqlite restart sqlite
+          curl --retry 10 --retry-connrefused --fail http://127.0.0.1:8000/api/v1/health
+          docker compose --profile sqlite down -v

@@ -5,3 +5,11 @@
 dist
 *.zip
 **/__pycache__
+**/.vercel
+**/*.sqlite*
+**/*.db
+**/*.pem
+**/*.key
+**/*.zip
+**/__pycache__
+**/.venv

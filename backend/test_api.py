@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 workspace = tempfile.TemporaryDirectory()
 token = secrets.token_urlsafe(40)
-os.environ.update(DATABASE_URL="", DATA_DIR=workspace.name, DASHBOARD_TOKEN=token,
+os.environ.update(DATABASE_URL=os.getenv("LEETSYNC_TEST_DATABASE_URL",""), DATA_DIR=workspace.name, DASHBOARD_TOKEN=token,
                   GITHUB_TOKEN="", GITHUB_REPO="", LEETCODE_SESSION="")
 from app.main import app
 from app.services.stats_service import StatsService
@@ -34,9 +34,12 @@ class DashboardTest(unittest.TestCase):
         self.assertEqual(self.client.patch(path, json={"notes": "check boundaries"}).status_code, 200)
         self.assertEqual(self.client.patch(path, json={"id": "other"}).status_code, 422)
         self.assertEqual(StatsService().get_stats()["history"][0]["notes"], "check boundaries")
+        exported = self.client.get("/api/v1/stats").json()["history"]
+        self.assertEqual([row["notes"] for row in exported], ["check boundaries"])
         self.assertEqual(self.client.delete(path).status_code, 200)
         self.assertEqual(self.client.get("/api/v1/stats").json()["total"], 0)
 
+    @unittest.skipIf(os.getenv("LEETSYNC_TEST_DATABASE_URL"), "SQLite-only file migration")
     def test_legacy_import_once(self):
         import json
         from pathlib import Path

@@ -41,3 +41,13 @@ See [the extension installation guide](EXTENSION_INSTALL_GUIDE.md) for the separ
 ## License
 
 MIT
+
+## Containers and release checks
+
+Use one profile at a time. Set `DASHBOARD_TOKEN` to a new 48-byte random hexadecimal value. The PostgreSQL profile also needs a disposable hexadecimal `PG_TEST_PASSWORD`. Never reuse hosted credentials.
+
+- `docker compose --profile sqlite up --build --wait` keeps records on the named volume.
+- `docker compose --profile postgres up --build --wait` runs a temporary database in memory. The server shares its loopback interface. Stopping PostgreSQL discards these test records.
+- Open http://127.0.0.1:8000 and check `/api/v1/health`. Run `docker compose --profile sqlite down` or `docker compose --profile postgres down` before switching.
+
+GitHub checks build the browser client and run the persistence tests with no provider tokens. Preview releases use a different token and database. Verify anonymous denial, create, reload and delete with synthetic data before promoting. Preserve the previous Vercel deployment and roll it back as a unit. Keep the additive tables and columns during rollback.

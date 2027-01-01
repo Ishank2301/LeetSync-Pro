@@ -22,11 +22,13 @@ Make bulk publication recoverable after a failed database write.
 
 Test both database engines and rehearse Vercel rollback.
 
-- [ ] Keep the Node 24 and Python 3.11 stages in `Dockerfile`. Add Docker Compose profiles for a writable SQLite volume and a disposable PostgreSQL instance. Check readiness before running tests.
-- [ ] Add GitHub Actions jobs for `npm ci`, `npm run lint`, `npm test`, `npm run build`, Ruff and `python -m unittest -v test_api` from `backend/`. Exercise the same record, edit, export and delete flow against both stores.
+- [x] Keep the Node 24 and Python 3.11 stages in `Dockerfile`. Add Docker Compose profiles for a writable SQLite volume and a disposable PostgreSQL instance. Check readiness before running tests.
+- [x] Add GitHub Actions jobs for `npm ci`, `npm run lint`, `npm test`, `npm run build`, Ruff and `python -m unittest -v test_api` from `backend/`. Exercise the same record, edit, export and delete flow against both stores.
 - [ ] Deploy a Vercel preview using `api/index.py`, a distinct dashboard token and isolated Neon storage. Disable provider writes in CI. Keep the preceding deployment compatible with schema changes.
 
 **Acceptance check** — An anonymous history request is denied. A test owner can create and edit a record, reconnect after restart, export it once and delete it. Rolling back the client preserves the record format.
+
+**Phase 2 implementation** — The release workflow checks both database engines and waits for service readiness. Hosted rollback is a separate operational check.
 
 ## Phase 3 · Observability and benchmarking
 
