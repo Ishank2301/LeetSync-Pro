@@ -8,7 +8,7 @@ from app.models.schemas import SubmissionData, SyncResponse, BulkSyncRequest, Bu
 from app.services.github_service import GithubService
 from app.services.categorizer import CategorizerService
 from app.services.stats_service import StatsService
-from app.services.bulk_sync_service import BulkSyncService
+from app.services.bulk_sync_service import BulkSyncService, ProviderFailure
 from app.core.config import settings
 
 router = APIRouter()
@@ -102,6 +102,8 @@ async def bulk_sync(request: BulkSyncRequest):
     try:
         result = await BulkSyncService().run(limit=request.limit)
         return BulkSyncResponse(status="completed", **result)
+    except ProviderFailure as exc:
+        raise HTTPException(429 if str(exc) == "rate_limited" else 502, str(exc)) from None
     except Exception as exc:
         raise HTTPException(502, "Bulk synchronization failed") from exc
 

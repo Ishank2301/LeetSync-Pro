@@ -93,7 +93,33 @@ LANG_NORMALIZE: dict[str, str] = {
 class GithubService:
     def __init__(self):
         self.gh = Github(settings.GITHUB_TOKEN)
-        self.repo = self.gh.get_repo(settings.GITHUB_REPO)
+        self._repo = None
+
+    @property
+    def repo(self):
+        if self._repo is None:
+            self._repo = self.gh.get_repo(settings.GITHUB_REPO)
+        return self._repo
+
+    def reconcile_attempt(self, path, content, provider_id):
+        """Create once, or recover the exact blob from an earlier interrupted import."""
+        try:
+            remote = self.repo.get_contents(path)
+        except GithubException as exc:
+            if exc.status != 404:
+                raise
+            try:
+                remote = self.repo.create_file(path, f"Add LeetCode attempt {provider_id}", content)["content"]
+            except GithubException as race:
+                if race.status not in (409, 422):
+                    raise
+                remote = self.repo.get_contents(path)
+        # GitHub's create response may omit content. Read back before marking synced.
+        if not remote.content:
+            remote = self.repo.get_contents(path)
+        if not remote.sha or remote.decoded_content != content.encode("utf8"):
+            raise ValueError("Remote attempt differs")
+        return remote.html_url, remote.sha
 
     def push_submission(
         self,
@@ -124,7 +150,7 @@ class GithubService:
 
         if ext is None:
             ext = "py"  # final fallback — most users use Python
-            logger.warning("Unknown language '%s', defaulting to .py", language)
+            logger.warning("Unknown language, defaulting to .py")
 
         # Folder is strictly difficulty-based
         folder = difficulty.capitalize()  # Easy / Medium / Hard
@@ -151,7 +177,7 @@ class GithubService:
                 self.repo.create_file(file_path, commit_message, full_content)
                 logger.info("Created: %s", file_path)
             else:
-                logger.error("GitHub API error (%s): %s", exc.status, exc.data)
+                logger.error("GitHub API error (%s)", exc.status)
                 raise
 
         return f"https://github.com/{settings.GITHUB_REPO}/blob/main/{file_path}"

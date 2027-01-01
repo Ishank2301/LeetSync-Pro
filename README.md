@@ -10,7 +10,7 @@ The [previous address](https://ishank2301.github.io/LeetSync-Pro/) redirects to 
 
 [Engineering roadmap](ROADMAP.md) · Planned work and release checks
 
-1. **Harden** — Make bulk publication recoverable after a failed database write.
+1. **Harden** — Bulk imports save an intent before GitHub publication. Each accepted submission has a distinct file under `solutions/attempts/<submission_id>.<ext>`. Retry the same bulk sync after an interruption. The service verifies file content and stores its GitHub blob revision without duplicating history. A conflicting remote file is never overwritten. The dashboard and CSV export use all history pages.
 2. **Deliver** — Test both database engines and rehearse Vercel rollback.
 3. **Measure** — Track import outcomes and dashboard latency as history grows.
 4. **Expand** — Turn review tags into a due queue with an owner-controlled cadence.

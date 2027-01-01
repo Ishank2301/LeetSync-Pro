@@ -10,11 +10,13 @@ The tasks below are proposed work. Complete each phase’s checks before expandi
 
 Make bulk publication recoverable after a failed database write.
 
-- [ ] In `backend/app/services/bulk_sync_service.py`, record an import intent keyed by provider submission ID before calling GitHub. On retry, reconcile the target file and revision before recording history. Keep distinct attempts at the same problem.
-- [ ] Replace the bare exception around HTTP error parsing with explicit decoding errors. Return stable reason codes for expired sessions, rate limits and missing details. Remove provider payloads and usernames from logs.
-- [ ] Page the full history read in `backend/app/services/stats_service.py`. Keep unique-title counts and CSV exports consistent across page boundaries.
+- [x] In `backend/app/services/bulk_sync_service.py`, record an import intent keyed by provider submission ID before calling GitHub. On retry, reconcile the target file and revision before recording history. Keep distinct attempts at the same problem.
+- [x] Replace the bare exception around HTTP error parsing with explicit decoding errors. Return stable reason codes for expired sessions, rate limits and missing details. Remove provider payloads and usernames from logs.
+- [x] Page the full history read in `backend/app/services/stats_service.py`. Keep unique-title counts and CSV exports consistent across page boundaries.
 
 **Acceptance check** — Simulate a successful remote write followed by a failed local commit. Replaying the import yields one synced submission. Two different attempts still produce two history rows and one solved title.
+
+**Phase 1 verification** — Run `npm test`, `npm run lint`, `npm run build` and, from `backend/`, `python -m unittest test_api`. The retry test simulates a successful remote write followed by a local rollback. Replaying the same submission records one row, and a second submission for the same title records a second attempt. This test also passed against a disposable PostgreSQL instance.
 
 ## Phase 2 · Production infrastructure and CI/CD
 

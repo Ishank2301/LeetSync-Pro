@@ -75,7 +75,7 @@ interface ActivityFeedProps {
 
 export default function ActivityFeed({ history = [] }: ActivityFeedProps) {
   const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
-  const recent = [...history].reverse().slice(0, 20);
+  const recent = history.slice(0, 20);
 
   if (!recent.length) {
     return (
